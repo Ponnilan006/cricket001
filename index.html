@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CricCode Scoreboard - Interactive Concepts</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+</head>
+
+<body>
+  <!-- Background Glows -->
+  <div class="glow-bg glow-1"></div>
+  <div class="glow-bg glow-2"></div>
+
+  <!-- Setup Modal -->
+  <div id="setup-modal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🏏 CricCode Scoreboard</h2>
+        <p>Initialize your cricket match & inspect live JS variables and functions!</p>
+      </div>
+      <form id="setup-form" onsubmit="startMatch(event)">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="batting-team">Batting Team</label>
+            <input type="text" id="batting-team" value="Chennai Kings" required>
+          </div>
+          <div class="form-group">
+            <label for="bowling-team">Bowling Team</label>
+            <input type="text" id="bowling-team" value="Mumbai Titans" required>
+          </div>
+          <div class="form-group">
+            <label for="batsman-1">Striker (Batsman 1)</label>
+            <input type="text" id="batsman-1" value="R. Jadeja" required>
+          </div>
+          <div class="form-group">
+            <label for="batsman-2">Non-Striker (Batsman 2)</label>
+            <input type="text" id="batsman-2" value="MS Dhoni" required>
+          </div>
+          <div class="form-group">
+            <label for="bowler-name">Bowler</label>
+            <input type="text" id="bowler-name" value="J. Bumrah" required>
+          </div>
+          <div class="form-group">
+            <label for="match-overs">Overs</label>
+            <input type="number" id="match-overs" min="1" max="50" value="5" required>
+          </div>
+          <div class="form-group full-width">
+            <label for="target-score">Target Runs (Optional - for 2nd innings chase)</label>
+            <input type="number" id="target-score" min="1" placeholder="Leave blank for 1st innings">
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary start-btn">Start Match 🚀</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App Layout -->
+  <div id="app-container" class="app-container hidden">
+    <header class="app-header">
+      <div class="header-logo">
+        <span class="emoji">🏏</span>
+        <div>
+          <h1>CricCode Scoreboard</h1>
+          <p class="subtitle">Variables & Functions in Action</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button onclick="resetMatch()" class="btn btn-outline btn-sm">Reset Match 🔄</button>
+      </div>
+    </header>
+
+    <div class="main-grid">
+      <!-- Left Column: The Interactive Scoreboard -->
+      <section class="scoreboard-section">
+        <!-- Live Match Banner Card -->
+        <div class="glass-card main-score-card">
+          <div class="match-info">
+            <span class="badge team-badge" id="display-teams">Chennai Kings vs Mumbai Titans</span>
+            <span class="badge target-badge hidden" id="display-target">Target: 120</span>
+          </div>
+          <div class="score-display">
+            <div class="runs-wickets">
+              <span id="display-runs">0</span><span class="separator">/</span><span id="display-wickets">0</span>
+            </div>
+            <div class="overs-display">
+              <span class="label">Overs</span>
+              <span class="value" id="display-overs">0.0</span>
+              <span class="max-overs" id="display-max-overs">/ 5</span>
+            </div>
+          </div>
+          <div class="chase-status hidden" id="display-chase-status">
+            Need 120 runs off 30 balls (RR: 0.00 | RRR: 24.00)
+          </div>
+          <div class="run-rates">
+            <div>Run Rate (CRR): <strong id="display-crr">0.00</strong></div>
+            <div id="target-rr-container" class="hidden">Req. Run Rate (RRR): <strong id="display-rrr">0.00</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Players Cards Grid -->
+        <div class="players-grid">
+          <!-- Batsmen Card -->
+          <div class="glass-card card-players">
+            <h3>Batting</h3>
+            <table class="players-table">
+              <thead>
+                <tr>
+                  <th>Batsman</th>
+                  <th class="text-right">R</th>
+                  <th class="text-right">B</th>
+                  <th class="text-right">4s</th>
+                  <th class="text-right">6s</th>
+                  <th class="text-right">SR</th>
+                </tr>
+              </thead>
+              <tbody id="batsmen-tbody">
+                <!-- Dynamically loaded -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Bowler Card -->
+          <div class="glass-card card-players">
+            <h3>Bowling</h3>
+            <table class="players-table">
+              <thead>
+                <tr>
+                  <th>Bowler</th>
+                  <th class="text-right">O</th>
+                  <th class="text-right">M</th>
+                  <th class="text-right">R</th>
+                  <th class="text-right">W</th>
+                  <th class="text-right">ECON</th>
+                </tr>
+              </thead>
+              <tbody id="bowler-tbody">
+                <!-- Dynamically loaded -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Over Log -->
+        <div class="glass-card over-log-card">
+          <div class="over-log-header">
+            <h4>This Over</h4>
+            <div class="balls-history" id="balls-history">
+              <!-- e.g. <span class="ball-bubble">1</span> -->
+              <span class="empty-over-text">Waiting for first ball...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scoreboard Controls -->
+        <div class="glass-card controls-card">
+          <h3>Scoreboard Controls</h3>
+          <div class="control-groups">
+            <div class="control-row">
+              <span class="row-label">Add Runs</span>
+              <div class="btn-group">
+                <button onclick="handleBallEvent(0)" class="btn btn-control btn-dot">0</button>
+                <button onclick="handleBallEvent(1)" class="btn btn-control">1</button>
+                <button onclick="handleBallEvent(2)" class="btn btn-control">2</button>
+                <button onclick="handleBallEvent(3)" class="btn btn-control">3</button>
+                <button onclick="handleBallEvent(4)" class="btn btn-control btn-boundary">4</button>
+                <button onclick="handleBallEvent(6)" class="btn btn-control btn-boundary">6</button>
+              </div>
+            </div>
+            <div class="control-row">
+              <span class="row-label">Extras & Wickets</span>
+              <div class="btn-group">
+                <button onclick="handleExtraEvent('WD')" class="btn btn-control btn-extra">WD (Wide)</button>
+                <button onclick="handleExtraEvent('NB')" class="btn btn-control btn-extra">NB (No Ball)</button>
+                <button onclick="handleWicketEvent()" class="btn btn-control btn-wicket">W (Wicket)</button>
+              </div>
+            </div>
+            <div class="control-row actions-row">
+              <button onclick="handleRotateStrike()" class="btn btn-secondary">Rotate Strike 🔄</button>
+              <button onclick="undoLastEvent()" class="btn btn-danger" id="undo-btn" disabled>Undo Last Ball ↩️</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Interactive Code Inspector -->
+      <section class="inspector-section">
+        <!-- Live State Variables Card -->
+        <div class="glass-card code-card">
+          <div class="code-card-header">
+            <span class="dot red"></span>
+            <span class="dot yellow"></span>
+            <span class="dot green"></span>
+            <span class="file-name">variables.js</span>
+          </div>
+          <div class="code-body">
+            <pre><code><span class="code-comment">// Current Match State Variables</span>
+<span class="code-keyword">let</span> <span class="code-var" id="var-runs">runs</span> = <span class="code-number" id="val-runs">0</span>;
+<span class="code-keyword">let</span> <span class="code-var" id="var-wickets">wickets</span> = <span class="code-number" id="val-wickets">0</span>;
+<span class="code-keyword">let</span> <span class="code-var" id="var-balls">balls</span> = <span class="code-number" id="val-balls">0</span>;
+<span class="code-keyword">let</span> <span class="code-var" id="var-overs">overs</span> = <span class="code-number" id="val-overs">0.0</span>;
+
+<span class="code-keyword">const</span> <span class="code-var" id="var-striker">striker</span> = {
+  name: <span class="code-string" id="val-striker-name">"R. Jadeja"</span>,
+  runs: <span class="code-number" id="val-striker-runs">0</span>,
+  balls: <span class="code-number" id="val-striker-balls">0</span>,
+  fours: <span class="code-number" id="val-striker-fours">0</span>,
+  sixes: <span class="code-number" id="val-striker-sixes">0</span>,
+  get strikeRate() {
+    <span class="code-keyword">return</span> <span class="code-keyword">this</span>.balls > <span class="code-number">0</span> ? (<span class="code-keyword">this</span>.runs / <span class="code-keyword">this</span>.balls * <span class="code-number">100</span>).toFixed(<span class="code-number">2</span>) : <span class="code-string">"0.00"</span>;
+  }
+};
+
+<span class="code-keyword">const</span> <span class="code-var" id="var-bowler">bowler</span> = {
+  name: <span class="code-string" id="val-bowler-name">"J. Bumrah"</span>,
+  ballsBowled: <span class="code-number" id="val-bowler-balls">0</span>,
+  runsConceded: <span class="code-number" id="val-bowler-runs">0</span>,
+  wickets: <span class="code-number" id="val-bowler-wickets">0</span>,
+  get economy() {
+    <span class="code-keyword">const</span> ov = <span class="code-keyword">this</span>.ballsBowled / <span class="code-number">6</span>;
+    <span class="code-keyword">return</span> ov > <span class="code-number">0</span> ? (<span class="code-keyword">this</span>.runsConceded / ov).toFixed(<span class="code-number">2</span>) : <span class="code-string">"0.00"</span>;
+  }
+};</code></pre>
+          </div>
+        </div>
+
+        <!-- Live Function Inspector Card -->
+        <div class="glass-card code-card">
+          <div class="code-card-header">
+            <span class="dot red"></span>
+            <span class="dot yellow"></span>
+            <span class="dot green"></span>
+            <span class="file-name">functions.js</span>
+            <span class="active-fn-badge" id="active-fn-indicator">Ready</span>
+          </div>
+          <div class="code-body">
+            <div class="fn-selector">
+              <button onclick="showFunctionCode('addRuns')" class="tab-btn active" id="tab-addRuns">addRuns()</button>
+              <button onclick="showFunctionCode('recordWicket')" class="tab-btn"
+                id="tab-recordWicket">recordWicket()</button>
+              <button onclick="showFunctionCode('updateStrikeRate')" class="tab-btn"
+                id="tab-updateStrikeRate">strikeRate()</button>
+              <button onclick="showFunctionCode('updateRunRate')" class="tab-btn"
+                id="tab-updateRunRate">runRate()</button>
+            </div>
+
+            <div class="code-container">
+              <!-- addRuns Code Block -->
+              <pre class="fn-code-block" id="code-addRuns"><code><span class="code-keyword">function</span> <span class="code-fn">addRuns</span>(amount, isExtra = <span class="code-keyword">false</span>) {
+  <span class="code-comment">// 1. Increment team runs</span>
+  runs += amount;
+  
+  <span class="code-keyword">if</span> (!isExtra) {
+    <span class="code-comment">// 2. Add runs and ball to active striker</span>
+    striker.runs += amount;
+    striker.balls += <span class="code-number">1</span>;
+    <span class="code-keyword">if</span> (amount === <span class="code-number">4</span>) striker.fours++;
+    <span class="code-keyword">if</span> (amount === <span class="code-number">6</span>) striker.sixes++;
+    
+    <span class="code-comment">// 3. Increment legal balls and bowler balls</span>
+    balls++;
+    bowler.ballsBowled++;
+    bowler.runsConceded += amount;
+    
+    <span class="code-comment">// 4. If boundary, trigger animations</span>
+    <span class="code-keyword">if</span> (amount === <span class="code-number">4</span> || amount === <span class="code-number">6</span>) triggerBoundaryCelebration(amount);
+    
+    <span class="code-comment">// 5. Rotate strike on odd runs (1, 3)</span>
+    <span class="code-keyword">if</span> (amount % <span class="code-number">2</span> !== <span class="code-number">0</span>) rotateStrike();
+  } <span class="code-keyword">else</span> {
+    <span class="code-comment">// Extras: Bowler concedes run, team gets run, no player balls added</span>
+    bowler.runsConceded += amount;
+  }
+  
+  <span class="code-comment">// 6. Update overs calculation (6 balls = 1 over)</span>
+  overs = Math.floor(balls / <span class="code-number">6</span>) + (balls % <span class="code-number">6</span>) / <span class="code-number">10</span>;
+  
+  <span class="code-comment">// 7. Recalculate strike rate & run rates</span>
+  updateStats();
+}</code></pre>
+
+              <!-- recordWicket Code Block -->
+              <pre class="fn-code-block hidden" id="code-recordWicket"><code><span class="code-keyword">function</span> <span class="code-fn">recordWicket</span>() {
+  <span class="code-comment">// 1. Increment wickets</span>
+  wickets++;
+  bowler.wickets++;
+  
+  <span class="code-comment">// 2. Strike batsman is out and faces ball</span>
+  striker.balls++;
+  balls++;
+  bowler.ballsBowled++;
+  
+  <span class="code-comment">// 3. Calculate overs</span>
+  overs = Math.floor(balls / <span class="code-number">6</span>) + (balls % <span class="code-number">6</span>) / <span class="code-number">10</span>;
+  
+  <span class="code-comment">// 4. Prompt for new batsman if wickets &lt; 10</span>
+  <span class="code-keyword">if</span> (wickets &lt; <span class="code-number">10</span>) {
+    promptNewBatsman();
+  } <span class="code-keyword">else</span> {
+    endMatch(<span class="code-string">"All Out"</span>);
+  }
+}</code></pre>
+
+              <!-- updateStrikeRate Code Block -->
+              <pre class="fn-code-block hidden" id="code-updateStrikeRate"><code><span class="code-keyword">function</span> <span class="code-fn">getStrikeRate</span>(runs, balls) {
+  <span class="code-comment">// Formula: (runs / balls) * 100</span>
+  <span class="code-keyword">if</span> (balls === <span class="code-number">0</span>) <span class="code-keyword">return</span> <span class="code-string">"0.00"</span>;
+  <span class="code-keyword">return</span> ((runs / balls) * <span class="code-number">100</span>).toFixed(<span class="code-number">2</span>);
+}</code></pre>
+
+              <!-- updateRunRate Code Block -->
+              <pre class="fn-code-block hidden" id="code-updateRunRate"><code><span class="code-keyword">function</span> <span class="code-fn">getRunRate</span>(runs, totalBalls) {
+  <span class="code-comment">// Formula: total runs divided by total overs bowled</span>
+  <span class="code-keyword">if</span> (totalBalls === <span class="code-number">0</span>) <span class="code-keyword">return</span> <span class="code-string">"0.00"</span>;
+  <span class="code-keyword">const</span> oversCompleted = totalBalls / <span class="code-number">6</span>;
+  <span class="code-keyword">return</span> (runs / oversCompleted).toFixed(<span class="code-number">2</span>);
+}</code></pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Execution Console Log -->
+        <div class="glass-card code-card console-card">
+          <div class="code-card-header">
+            <span class="dot red"></span>
+            <span class="dot yellow"></span>
+            <span class="dot green"></span>
+            <span class="file-name">console.log</span>
+            <button onclick="clearConsoleLog()" class="clear-console-btn">Clear</button>
+          </div>
+          <div class="console-body" id="console-logs">
+            <div class="console-line system-msg">> CricCode Engine Initialized. Ready to track.</div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Boundary Celebration Overlay -->
+  <div id="celebration-overlay" class="celebration-overlay hidden">
+    <div class="celebration-text" id="celebration-text">4!</div>
+  </div>
+
+  <!-- Prompt New Batsman Modal -->
+  <div id="wicket-modal" class="modal-overlay hidden">
+    <div class="modal-card mini-card">
+      <h3>🏏 Wicket Down!</h3>
+      <p id="out-batsman-display">Striker has been dismissed.</p>
+      <form id="new-batsman-form" onsubmit="submitNewBatsman(event)">
+        <div class="form-group">
+          <label for="new-batsman-name">Enter Name of New Batsman</label>
+          <input type="text" id="new-batsman-name" required placeholder="e.g. Virat Kohli">
+        </div>
+        <button type="submit" class="btn btn-primary">Resume Match 🏏</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Match Summary Modal -->
+  <div id="summary-modal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="summary-title">Match Finished! 🎉</h2>
+        <p id="summary-subtitle">Here is the final scorecard breakdown</p>
+      </div>
+      <div class="summary-stats">
+        <div class="summary-score-banner">
+          <h3 id="summary-team-score">Chennai Kings: 154/6 (5.0 overs)</h3>
+        </div>
+        <div class="summary-tables">
+          <!-- Batsmen summary -->
+          <div class="summary-table-wrapper">
+            <h4>Batting</h4>
+            <table class="players-table">
+              <thead>
+                <tr>
+                  <th>Batsman</th>
+                  <th class="text-right">R</th>
+                  <th class="text-right">B</th>
+                  <th class="text-right">4s</th>
+                  <th class="text-right">6s</th>
+                  <th class="text-right">SR</th>
+                </tr>
+              </thead>
+              <tbody id="summary-batsmen-tbody">
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button onclick="restartWithSameSettings()" class="btn btn-secondary">Play Again (Same Settings) 🔄</button>
+        <button onclick="resetMatch()" class="btn btn-primary">New Match 🏏</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+
+</html>
